@@ -1,181 +1,124 @@
 import os
 import gradio as gr
+import requests
 
-CSS = """
-.gradio-container {
-    max-width: 1100px !important;
-    margin: auto !important;
-}
-"""
+API_KEY = os.getenv("ZAI_API_KEY")
+API_URL = "https://api.z.ai/api/paas/v4/chat/completions"
 
-def create_ad(product, audience, platform, style, duration, details):
+def create_ad(product, audience, style, platform):
+    if not API_KEY:
+        return "خطا: API Key تنظیم نشده است."
 
-    if not product.strip():
-        return "نام محصول یا شرکت را وارد کنید."
+    prompt = f"""
+    تو یک متخصص حرفه‌ای تبلیغات، سناریونویسی، فیلمسازی،
+    موشن گرافیک و بازاریابی هستی.
 
-    result = f"""
-# 🎬 طرح تبلیغاتی ADMASTER AI
+    برای محصول یا شرکت زیر یک تبلیغ حرفه‌ای بساز:
 
-### مشخصات پروژه
-- **محصول:** {product}
-- **مخاطب:** {audience}
-- **پلتفرم:** {platform}
-- **سبک:** {style}
-- **مدت:** {duration} ثانیه
+    محصول/شرکت: {product}
+    مخاطب: {audience}
+    سبک: {style}
+    پلتفرم: {platform}
 
----
+    خروجی باید شامل موارد زیر باشد:
+    1. ایده خلاقانه
+    2. عنوان تبلیغ
+    3. سناریوی کامل
+    4. تقسیم‌بندی صحنه‌ها
+    5. توضیح تصویر هر صحنه
+    6. حرکت دوربین
+    7. متن گوینده
+    8. موسیقی و افکت صوتی
+    9. متن روی تصویر
+    10. پرامپت انگلیسی تولید تصویر
+    11. پرامپت انگلیسی تولید ویدیو
+    12. پیشنهاد موشن گرافیک
+    13. CTA یا دعوت به اقدام
 
-## 🎯 ایده تبلیغاتی
+    پاسخ حرفه‌ای، خلاقانه و قابل اجرا باشد.
+    """
 
-یک تبلیغ {style} برای {product} طراحی شود.
-مخاطب هدف {audience} است و تبلیغ برای {platform} آماده می‌شود.
-
-### 📝 سناریو
-{details if details.strip() else "سناریو باید بر اساس ویژگی‌های محصول و مخاطب طراحی شود."}
-
----
-
-## 🎞️ ساختار ویدیو
-
-**صحنه اول — Hook**
-یک شروع جذاب برای جلب توجه مخاطب.
-
-**صحنه دوم — معرفی**
-معرفی محصول و نمایش ویژگی‌های اصلی.
-
-**صحنه سوم — نمایش**
-نمایش محصول در یک فضای حرفه‌ای.
-
-**صحنه چهارم — ایجاد احساس**
-ایجاد ارتباط احساسی با مخاطب.
-
-**صحنه پنجم — CTA**
-دعوت مخاطب به خرید، تماس یا دنبال‌کردن صفحه.
-
----
-
-## 🎨 دستور طراحی
-
-- سبک بصری: {style}
-- پلتفرم: {platform}
-- مخاطب: {audience}
-- محصول: {product}
-
----
-
-## 🤖 وضعیت موتورهای تولید
-
-- سناریو: طرح اولیه آماده
-- تصویر: نیازمند اتصال موتور تصویر
-- ویدیو: نیازمند اتصال موتور ویدیو
-- موشن‌گرافیک: نیازمند موتور پردازش
-- صدا: نیازمند اتصال موتور گویندگی
-- تدوین: نیازمند موتور ترکیب ویدیو
-
-**این نسخه فعلاً طرح تبلیغاتی تولید می‌کند، نه فایل ویدیویی نهایی.**
-"""
-
-    return result
-
-
-with gr.Blocks(theme=gr.themes.Soft(), css=CSS) as demo:
-
-    gr.Markdown("""
-    # 🎬 ADMASTER AI
-    ### Personal AI Advertising Studio
-    **استودیوی هوشمند تولید تبلیغات**
-    """)
-
-    with gr.Tab("🎯 پروژه تبلیغاتی"):
-
-        product = gr.Textbox(
-            label="نام محصول یا شرکت",
-            placeholder="نام محصول..."
+    try:
+        response = requests.post(
+            API_URL,
+            headers={
+                "Authorization": f"Bearer {API_KEY}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "model": "glm-4.5-flash",
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": prompt
+                    }
+                ],
+                "temperature": 0.8
+            },
+            timeout=120
         )
 
-        audience = gr.Dropdown(
-            ["عموم مردم", "جوانان", "مشتریان لوکس",
-             "مشتریان تجاری", "مخاطبان خاص"],
-            label="مخاطب هدف",
-            value="عموم مردم"
-        )
+        response.raise_for_status()
+        data = response.json()
+        return data["choices"][0]["message"]["content"]
 
-        platform = gr.Dropdown(
-            ["Instagram Reels", "TikTok", "YouTube Shorts",
-             "YouTube", "Facebook", "همه پلتفرم‌ها"],
-            label="پلتفرم",
-            value="Instagram Reels"
-        )
+    except Exception as e:
+        return f"خطا در اتصال به موتور AI:\n{str(e)}"
 
-        style = gr.Dropdown(
-            ["سینمایی", "لوکس", "احساسی",
-             "سه‌بعدی", "واقع‌گرایانه", "تجاری", "مینیمال"],
-            label="سبک تبلیغ",
-            value="سینمایی"
-        )
 
-        duration = gr.Dropdown(
-            ["15", "30", "45", "60", "90"],
-            label="مدت ویدیو (ثانیه)",
-            value="30"
-        )
+with gr.Blocks(title="ADMASTER AI") as app:
 
-        details = gr.Textbox(
-            label="اطلاعات و ویژگی‌های محصول",
-            placeholder="ویژگی‌ها، قیمت، داستان، رنگ، کیفیت و جزئیات...",
-            lines=5
-        )
+    gr.Markdown("# 🎬 ADMASTER AI")
+    gr.Markdown("### استودیوی هوشمند تولید تبلیغات")
 
-        button = gr.Button(
-            "🚀 طراحی تبلیغ",
-            variant="primary"
-        )
+    product = gr.Textbox(
+        label="محصول یا شرکت",
+        placeholder="مثلاً شرکت تولید قالین ایلمک دشت"
+    )
 
-        output = gr.Markdown()
+    audience = gr.Textbox(
+        label="مخاطب هدف",
+        placeholder="مثلاً مشتریان داخلی و خارجی"
+    )
 
-        button.click(
-            fn=create_ad,
-            inputs=[product, audience, platform, style, duration, details],
-            outputs=output
-        )
+    style = gr.Dropdown(
+        choices=[
+            "سینمایی",
+            "واقع‌گرایانه",
+            "احساسی",
+            "لوکس",
+            "مدرن",
+            "طنز",
+            "مستند",
+            "خلاقانه"
+        ],
+        label="سبک تبلیغ",
+        value="سینمایی"
+    )
 
-    with gr.Tab("🎥 استودیو تولید"):
+    platform = gr.Dropdown(
+        choices=[
+            "Instagram Reels",
+            "YouTube Shorts",
+            "TikTok",
+            "Facebook",
+            "تبلیغ تلویزیونی"
+        ],
+        label="پلتفرم",
+        value="Instagram Reels"
+    )
 
-        gr.Markdown("""
-        ## استودیوی تولید
+    button = gr.Button("🚀 تولید تبلیغ", variant="primary")
 
-        ### موتورهای پروژه
+    output = gr.Markdown(label="خروجی تبلیغ")
 
-        - ✍️ سناریونویسی
-        - 🖼️ تولید تصاویر
-        - 🎞️ تولید ویدیو
-        - 🎭 موشن‌گرافیک
-        - 🎙️ گویندگی
-        - ✂️ تدوین
-        - 📱 تولید محتوای شبکه‌های اجتماعی
+    button.click(
+        fn=create_ad,
+        inputs=[product, audience, style, platform],
+        outputs=output
+    )
 
-        موتورهای تولید در مراحل بعدی به سیستم متصل می‌شوند.
-        """)
-
-    with gr.Tab("🤖 مدیریت سیستم"):
-
-        gr.Markdown("""
-        ## ADMASTER AI
-
-        **Version:** 0.2
-
-        **System:** Personal Advertising Studio
-
-        **Hosting:** Render
-
-        **Architecture:** Lightweight Web Controller
-
-        **Status:** Development
-        """)
-
-port = int(os.environ.get("PORT", 10000))
-
-demo.launch(
+app.launch(
     server_name="0.0.0.0",
-    server_port=port
+    server_port=int(os.environ.get("PORT", 10000))
 )
